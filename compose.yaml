@@ -1,0 +1,69 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: content-db
+    environment:
+      POSTGRES_USER: arpit
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: content_factory
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - content-factory-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: content-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - content-factory-network
+
+  api:
+    build: ./api
+    container_name: content-api
+    command: bash /app/entrypoint.sh
+    environment:
+      DATABASE_URL: postgresql+asyncpg://arpit:password@db/content_factory
+      REDIS_URL: redis://redis:6379/0
+      PYTHONPATH: /app
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./api:/app:z
+      - ./shared:/app/shared:z
+      - ./alembic:/app/alembic:z
+      - ./alembic.ini:/app/alembic.ini:z
+    depends_on:
+      - db
+      - redis
+    networks:
+      - content-factory-network
+
+  worker:
+    build: ./worker
+    container_name: content-worker
+    command: sh -c "sleep 10 && python main.py"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://arpit:password@db/content_factory
+      REDIS_URL: redis://redis:6379/0
+      PYTHONPATH: /app
+    volumes:
+      - ./worker:/app:z
+      - ./shared:/app/shared:z
+      - ./alembic:/app/alembic:z
+      - ./alembic.ini:/app/alembic.ini:z
+    depends_on:
+      - db
+      - redis
+    networks:
+      - content-factory-network
+
+networks:
+  content-factory-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

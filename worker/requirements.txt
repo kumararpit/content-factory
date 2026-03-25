@@ -1,0 +1,5 @@
+asyncpg
+psycopg2-binary
+redis
+sqlalchemy
+alembic
